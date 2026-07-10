@@ -13,5 +13,6 @@ test('piece movement uses unified pointer events instead of native drag and drop
 
 test('service worker cache version changes with the interaction release', async () => {
   const source = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(source, /stack-v1\.0\.2/);
+  assert.match(source, /stack-v1\.0\.3/);
+  assert.match(source, /fetch\(event\.request\)/);
 });

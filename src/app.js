@@ -248,6 +248,6 @@ document.addEventListener('pointercancel', endPointerDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game); });
 window.addEventListener('beforeunload', () => saveGame(game));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => { message = 'Offline setup will retry next time'; render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.0.3').catch(() => { message = 'Offline setup will retry next time'; render(); });
 document.documentElement.classList.toggle('reduce-motion', prefs.reducedMotion);
 render();
