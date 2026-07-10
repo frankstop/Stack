@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
-for (const item of ['index.html', 'manifest.webmanifest', 'sw.js', 'src', 'icons']) {
+for (const item of ['index.html', 'play.html', 'manifest.webmanifest', 'sw.js', 'src', 'icons']) {
   if (!existsSync(item)) throw new Error(`Missing build input: ${item}`);
   await cp(item, `dist/${item}`, { recursive: true });
 }
@@ -11,5 +11,5 @@ for (const icon of ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask
   if (!existsSync(icon)) throw new Error(`Missing PWA icon: ${icon}`);
 }
 const html = await readFile('dist/index.html', 'utf8');
-if (!html.includes('manifest.webmanifest?v=1.0.3') || !html.includes('src/app.js?v=1.0.3')) throw new Error('Production HTML is incomplete');
+if (!html.includes('manifest.webmanifest?v=1.0.4') || !html.includes('src/app.js?v=1.0.4')) throw new Error('Production HTML is incomplete');
 console.log('Built dist/');

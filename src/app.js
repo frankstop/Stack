@@ -155,19 +155,18 @@ function movePointerDrag(event) {
   const distance = Math.hypot(event.clientX - pointerDrag.startX, event.clientY - pointerDrag.startY);
   if (distance > 6) pointerDrag.moved = true;
   positionGhost(pointerDrag.ghost, event.clientX, event.clientY);
-  const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]');
-  paintPointerPreview(cell);
+  paintPointerPreview(coordinatesFromPoint(event.clientX, event.clientY));
 }
 
 function endPointerDrag(event) {
   if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
   const drag = pointerDrag;
-  const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]');
+  const origin = coordinatesFromPoint(event.clientX, event.clientY);
   drag.ghost?.remove();
   pointerDrag = null;
   clearPointerPreview();
-  if (drag.moved && cell) {
-    const [x, y] = coordinates(cell);
+  if (drag.moved && origin) {
+    const [x, y] = origin;
     attemptPlacementAt(x, y);
   } else {
     render();
@@ -179,10 +178,20 @@ function positionGhost(ghost, x, y) {
   ghost.style.transform = `translate(${x}px, ${y - 52}px) translate(-50%, -50%) scale(1.08)`;
 }
 
-function paintPointerPreview(cell) {
+function coordinatesFromPoint(clientX, clientY) {
+  const board = app.querySelector('.board');
+  if (!board) return null;
+  const rect = board.getBoundingClientRect();
+  if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) return null;
+  const x = Math.min(7, Math.max(0, Math.floor((clientX - rect.left) / (rect.width / 8))));
+  const y = Math.min(7, Math.max(0, Math.floor((clientY - rect.top) / (rect.height / 8))));
+  return [x, y];
+}
+
+function paintPointerPreview(origin) {
   clearPointerPreview();
-  if (!cell || selectedPiece === null) return;
-  const [x, y] = coordinates(cell);
+  if (!origin || selectedPiece === null) return;
+  const [x, y] = origin;
   const piece = game.pieces[selectedPiece];
   const valid = canPlace(game.board, piece.shape, x, y);
   piece.shape.forEach(([dx, dy]) => {
@@ -248,6 +257,6 @@ document.addEventListener('pointercancel', endPointerDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game); });
 window.addEventListener('beforeunload', () => saveGame(game));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.0.3').catch(() => { message = 'Offline setup will retry next time'; render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.0.4').catch(() => { message = 'Offline setup will retry next time'; render(); });
 document.documentElement.classList.toggle('reduce-motion', prefs.reducedMotion);
 render();
