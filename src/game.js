@@ -42,9 +42,10 @@ export function validOrigins(board, shape) {
 }
 
 export function clearLines(board) {
-  const rows = board.map((row, y) => row.every(Boolean) ? y : -1).filter((v) => v >= 0);
+  const occupied = (cell) => cell !== null;
+  const rows = board.map((row, y) => row.every(occupied) ? y : -1).filter((v) => v >= 0);
   const columns = Array.from({ length: BOARD_SIZE }, (_, x) =>
-    board.every((row) => Boolean(row[x])) ? x : -1
+    board.every((row) => occupied(row[x])) ? x : -1
   ).filter((v) => v >= 0);
   if (!rows.length && !columns.length) return { board, lines: 0, rows, columns };
   const next = board.map((row) => [...row]);

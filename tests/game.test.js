@@ -28,6 +28,14 @@ test('clears rows and columns simultaneously', () => {
   assert.ok(result.board.flat().every((cell) => cell === null));
 });
 
+test('clears a completed line containing palette color zero', () => {
+  const board = createEmptyBoard();
+  board[0] = [0, 1, 2, 3, 4, 0, 1, 2];
+  const result = clearLines(board);
+  assert.equal(result.lines, 1);
+  assert.ok(result.board[0].every((cell) => cell === null));
+});
+
 test('scores cells, multi-line clears, and combos deterministically', () => {
   assert.deepEqual(scoreMove(4, 0, 3), { points: 4, combo: 0 });
   assert.deepEqual(scoreMove(4, 1, 0), { points: 14, combo: 1 });

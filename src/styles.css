@@ -44,6 +44,8 @@ svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-
 .cell.preview { opacity: .78; transform: scale(.88); }
 .cell.preview.valid { background: var(--accent); outline: 2px solid var(--text); }
 .cell.preview.invalid { background: repeating-linear-gradient(45deg, var(--accent), var(--accent) 4px, transparent 4px, transparent 8px); outline: 2px dashed var(--text); }
+.board.is-breaking { pointer-events: none; }
+.cell.breaking { background: var(--accent); animation: break-cell .32s ease-out both; box-shadow: 0 0 1rem var(--accent); }
 .tray { min-height: clamp(6rem, 17dvh, 8rem); display: grid; grid-template-columns: repeat(3, 1fr); gap: .55rem; padding: .65rem; border: 1px solid var(--line); background: var(--surface); border-radius: 1.35rem; box-shadow: 0 .6rem 1.25rem rgba(0,0,0,.25); }
 .piece-slot { min-width: 0; min-height: 5rem; border: 0; background: transparent; border-radius: .9rem; display: grid; place-items: center; touch-action: none; }
 .piece-slot.selected { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); outline: 2px solid var(--accent); transform: translateY(-.25rem); }
@@ -99,6 +101,7 @@ svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-
 .rotate-notice span { color: var(--muted); }
 
 @keyframes pop { from { transform: scale(.65); opacity: .5; } }
+@keyframes break-cell { 0% { transform: scale(1); opacity: 1; } 45% { transform: scale(1.2) rotate(5deg); opacity: 1; } 100% { transform: scale(.15) rotate(18deg); opacity: 0; } }
 @keyframes sheet-in { from { transform: translateY(2rem); opacity: 0; } }
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; } }

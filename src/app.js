@@ -5,7 +5,8 @@ import { cue } from './audio.js';
 
 const app = document.querySelector('#app');
 let prefs = loadPrefs();
-let game = sanitizeGame(loadGame()) || freshGame(5);
+const acceptanceMode = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('acceptance') === 'line-clear';
+let game = acceptanceMode ? lineClearAcceptanceGame() : sanitizeGame(loadGame()) || freshGame(5);
 let selectedPiece = null;
 let preview = null;
 let modal = prefs.tutorialDone ? null : 'tutorial';
@@ -13,6 +14,7 @@ let message = '';
 let deferredInstallPrompt = null;
 let pointerDrag = null;
 let suppressPieceClick = false;
+let breakingCells = new Set();
 
 game.best = Math.max(game.best || 0, Number(localStorage.getItem('stack-best') || 0));
 applyPalette(prefs.palette);
@@ -20,6 +22,24 @@ applyPalette(prefs.palette);
 function sanitizeGame(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.board) || value.board.length !== 8 || !Array.isArray(value.pieces)) return null;
   return value;
+}
+
+function lineClearAcceptanceGame() {
+  return {
+    version: 1,
+    board: [[0, 1, 2, 3, 4, 0, 1, null], ...Array.from({ length: 7 }, () => Array(8).fill(null))],
+    pieces: [
+      { id: 'line-clear', shape: [[0, 0]], color: 2, used: false },
+      { id: 'used-1', shape: [[0, 0]], color: 1, used: true },
+      { id: 'used-2', shape: [[0, 0]], color: 1, used: true }
+    ],
+    score: 0,
+    best: 0,
+    lines: 0,
+    combo: 0,
+    bestCombo: 0,
+    status: 'playing'
+  };
 }
 
 const icon = (name) => ({
@@ -47,7 +67,7 @@ function render() {
         <button class="icon-button" data-action="colors" aria-label="Choose colors">${icon('palette')}<small>Colors</small></button>
       </div>
       <div class="board-wrap">
-        <div class="board" role="grid" aria-label="8 by 8 game board">${renderBoard()}</div>
+        <div class="board ${breakingCells.size ? 'is-breaking' : ''}" role="grid" aria-label="8 by 8 game board">${renderBoard()}</div>
       </div>
       <div class="tray" role="group" aria-label="Pieces to place">${game.pieces.map(renderPiece).join('')}</div>
       <p class="instruction">${selectedPiece ? 'Tap an empty board cell to place' : 'Choose a piece, then tap the board or drag it'}</p>
@@ -66,7 +86,7 @@ function render() {
 function renderBoard() {
   return game.board.flatMap((row, y) => row.map((value, x) => {
     const previewCell = preview?.cells.some(([px, py]) => px === x && py === y);
-    const classes = ['cell', value !== null ? `filled block-${value}` : '', previewCell ? (preview.valid ? 'preview valid' : 'preview invalid') : ''].filter(Boolean).join(' ');
+    const classes = ['cell', value !== null ? `filled block-${value}` : '', breakingCells.has(`${x},${y}`) ? 'breaking' : '', previewCell ? (preview.valid ? 'preview valid' : 'preview invalid') : ''].filter(Boolean).join(' ');
     return `<button class="${classes}" data-cell="${x},${y}" role="gridcell" aria-label="${value !== null ? 'Filled' : 'Empty'} cell, row ${y + 1}, column ${x + 1}" ${value !== null ? 'disabled' : ''}></button>`;
   })).join('');
 }
@@ -232,6 +252,13 @@ function attemptPlacementAt(x, y) {
   localStorage.setItem('stack-best', String(game.best));
   if (isGameOver(game.board, game.pieces)) { game.status = 'gameover'; modal = 'gameover'; cue('gameover', prefs.sound); }
   saveGame(game);
+  if (result.lines) {
+    breakingCells = new Set([
+      ...result.rows.flatMap((row) => Array.from({ length: 8 }, (_, x) => `${x},${row}`)),
+      ...result.columns.flatMap((column) => Array.from({ length: 8 }, (_, y) => `${column},${y}`))
+    ]);
+    window.setTimeout(() => { breakingCells = new Set(); render(); }, 320);
+  }
   render();
 }
 
@@ -257,6 +284,6 @@ document.addEventListener('pointercancel', endPointerDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game); });
 window.addEventListener('beforeunload', () => saveGame(game));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.0.4').catch(() => { message = 'Offline setup will retry next time'; render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.0.5').catch(() => { message = 'Offline setup will retry next time'; render(); });
 document.documentElement.classList.toggle('reduce-motion', prefs.reducedMotion);
 render();
