@@ -1,0 +1,5 @@
+dist/
+work/
+outputs/*.png
+.DS_Store
+*.log

@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEmptyBoard, canPlace, placePiece, clearLines, scoreMove, isGameOver } from '../src/game.js';
+
+test('accepts legal placements and rejects overlap and bounds', () => {
+  const board = createEmptyBoard();
+  const shape = [[0, 0], [1, 0]];
+  assert.equal(canPlace(board, shape, 6, 7), true);
+  assert.equal(canPlace(board, shape, 7, 7), false);
+  board[0][0] = 0;
+  assert.equal(canPlace(board, [[0, 0]], 0, 0), false);
+});
+
+test('places a single-color piece and clears a full row', () => {
+  const board = createEmptyBoard();
+  for (let x = 0; x < 7; x += 1) board[0][x] = 2;
+  const result = placePiece(board, { shape: [[0, 0]], color: 4 }, 7, 0);
+  assert.equal(result.lines, 1);
+  assert.ok(result.board[0].every((cell) => cell === null));
+});
+
+test('clears rows and columns simultaneously', () => {
+  const board = createEmptyBoard();
+  for (let x = 0; x < 8; x += 1) board[0][x] = 1;
+  for (let y = 0; y < 8; y += 1) board[y][0] = 1;
+  const result = clearLines(board);
+  assert.equal(result.lines, 2);
+  assert.ok(result.board.flat().every((cell) => cell === null));
+});
+
+test('scores cells, multi-line clears, and combos deterministically', () => {
+  assert.deepEqual(scoreMove(4, 0, 3), { points: 4, combo: 0 });
+  assert.deepEqual(scoreMove(4, 1, 0), { points: 14, combo: 1 });
+  assert.deepEqual(scoreMove(4, 2, 1), { points: 44, combo: 2 });
+});
+
+test('game over requires every remaining piece to be blocked', () => {
+  const board = Array.from({ length: 8 }, () => Array(8).fill(0));
+  board[7][7] = null;
+  assert.equal(isGameOver(board, [{ shape: [[0, 0]], used: false }]), false);
+  assert.equal(isGameOver(board, [{ shape: [[0, 0], [1, 0]], used: false }]), true);
+});
