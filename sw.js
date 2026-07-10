@@ -1,4 +1,4 @@
-const CACHE = 'stack-v1.0.0';
+const CACHE = 'stack-v1.0.2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './src/app.js', './src/game.js',
   './src/palettes.js', './src/storage.js', './src/audio.js', './src/styles.css',

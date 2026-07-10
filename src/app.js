@@ -11,6 +11,8 @@ let preview = null;
 let modal = prefs.tutorialDone ? null : 'tutorial';
 let message = '';
 let deferredInstallPrompt = null;
+let pointerDrag = null;
+let suppressPieceClick = false;
 
 game.best = Math.max(game.best || 0, Number(localStorage.getItem('stack-best') || 0));
 applyPalette(prefs.palette);
@@ -74,7 +76,7 @@ function renderPiece(piece, index) {
   const width = Math.max(...piece.shape.map(([x]) => x)) + 1;
   const height = Math.max(...piece.shape.map(([, y]) => y)) + 1;
   const cells = piece.shape.map(([x, y]) => `<i style="--x:${x};--y:${y}" class="block-${piece.color}"></i>`).join('');
-  return `<button class="piece-slot ${selectedPiece === index ? 'selected' : ''}" data-piece="${index}" draggable="true" aria-pressed="${selectedPiece === index}" aria-label="Piece ${index + 1}, ${piece.shape.length} blocks"><span class="piece" style="--w:${width};--h:${height}">${cells}</span></button>`;
+  return `<button class="piece-slot ${selectedPiece === index ? 'selected' : ''}" data-piece="${index}" aria-pressed="${selectedPiece === index}" aria-label="Piece ${index + 1}, ${piece.shape.length} blocks"><span class="piece" style="--w:${width};--h:${height}">${cells}</span></button>`;
 }
 
 function renderModal(type) {
@@ -93,14 +95,15 @@ function toggle(key, title, description) {
 function bindEvents() {
   app.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', handleAction));
   app.querySelectorAll('[data-piece]').forEach((button) => {
-    button.addEventListener('click', () => selectPiece(Number(button.dataset.piece)));
-    button.addEventListener('dragstart', (event) => { selectPiece(Number(button.dataset.piece)); event.dataTransfer.setData('text/plain', button.dataset.piece); });
+    button.addEventListener('click', () => {
+      if (suppressPieceClick) { suppressPieceClick = false; return; }
+      selectPiece(Number(button.dataset.piece));
+    });
+    button.addEventListener('pointerdown', beginPointerDrag);
   });
   app.querySelectorAll('[data-cell]').forEach((cell) => {
     cell.addEventListener('click', () => { if (prefs.tapMode && selectedPiece !== null) attemptPlacement(cell); });
-    cell.addEventListener('dragover', (event) => { event.preventDefault(); setPreview(cell); });
-    cell.addEventListener('drop', (event) => { event.preventDefault(); attemptPlacement(cell); });
-    cell.addEventListener('mouseenter', () => { if (selectedPiece !== null) setPreview(cell); });
+    cell.addEventListener('mouseenter', () => { if (selectedPiece !== null && !pointerDrag) setPreview(cell); });
   });
   app.querySelectorAll('[data-palette]').forEach((button) => button.addEventListener('click', () => { prefs.palette = button.dataset.palette; applyPalette(prefs.palette); savePrefs(prefs); cue('place', prefs.sound); render(); }));
   app.querySelectorAll('[data-pref]').forEach((input) => input.addEventListener('change', () => { prefs[input.dataset.pref] = input.checked; document.documentElement.classList.toggle('reduce-motion', prefs.reducedMotion); savePrefs(prefs); if (input.dataset.pref === 'sound' && input.checked) cue('place', true); }));
@@ -125,9 +128,81 @@ function setPreview(cell) {
   render();
 }
 
+function beginPointerDrag(event) {
+  if (event.button !== undefined && event.button !== 0) return;
+  const button = event.currentTarget;
+  const index = Number(button.dataset.piece);
+  if (game.pieces[index]?.used) return;
+  event.preventDefault();
+  selectedPiece = index;
+  suppressPieceClick = true;
+  preview = null;
+  app.querySelectorAll('.piece-slot').forEach((slot) => slot.classList.toggle('selected', slot === button));
+  const ghost = button.querySelector('.piece')?.cloneNode(true);
+  if (ghost) {
+    ghost.classList.add('drag-ghost');
+    document.body.append(ghost);
+    positionGhost(ghost, event.clientX, event.clientY);
+  }
+  pointerDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false, ghost };
+  cue('lift', prefs.sound);
+  vibrate(8);
+}
+
+function movePointerDrag(event) {
+  if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+  event.preventDefault();
+  const distance = Math.hypot(event.clientX - pointerDrag.startX, event.clientY - pointerDrag.startY);
+  if (distance > 6) pointerDrag.moved = true;
+  positionGhost(pointerDrag.ghost, event.clientX, event.clientY);
+  const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]');
+  paintPointerPreview(cell);
+}
+
+function endPointerDrag(event) {
+  if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+  const drag = pointerDrag;
+  const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]');
+  drag.ghost?.remove();
+  pointerDrag = null;
+  clearPointerPreview();
+  if (drag.moved && cell) {
+    const [x, y] = coordinates(cell);
+    attemptPlacementAt(x, y);
+  } else {
+    render();
+  }
+}
+
+function positionGhost(ghost, x, y) {
+  if (!ghost) return;
+  ghost.style.transform = `translate(${x}px, ${y - 52}px) translate(-50%, -50%) scale(1.08)`;
+}
+
+function paintPointerPreview(cell) {
+  clearPointerPreview();
+  if (!cell || selectedPiece === null) return;
+  const [x, y] = coordinates(cell);
+  const piece = game.pieces[selectedPiece];
+  const valid = canPlace(game.board, piece.shape, x, y);
+  piece.shape.forEach(([dx, dy]) => {
+    const target = app.querySelector(`[data-cell="${x + dx},${y + dy}"]`);
+    target?.classList.add('preview', valid ? 'valid' : 'invalid');
+  });
+}
+
+function clearPointerPreview() {
+  app.querySelectorAll('.cell.preview').forEach((cell) => cell.classList.remove('preview', 'valid', 'invalid'));
+}
+
 function attemptPlacement(cell) {
   if (selectedPiece === null || game.status !== 'playing') return;
   const [x, y] = coordinates(cell);
+  attemptPlacementAt(x, y);
+}
+
+function attemptPlacementAt(x, y) {
+  if (selectedPiece === null || game.status !== 'playing') return;
   const piece = game.pieces[selectedPiece];
   const result = placePiece(game.board, piece, x, y);
   if (!result) { message = 'That spot is blocked'; cue('invalid', prefs.sound); vibrate([20, 20, 20]); preview = null; render(); return; }
@@ -167,6 +242,9 @@ function handleAction(event) {
 function vibrate(pattern) { if (prefs.haptics && navigator.vibrate) navigator.vibrate(pattern); }
 
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt = event; render(); });
+document.addEventListener('pointermove', movePointerDrag, { passive: false });
+document.addEventListener('pointerup', endPointerDrag);
+document.addEventListener('pointercancel', endPointerDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game); });
 window.addEventListener('beforeunload', () => saveGame(game));
 
