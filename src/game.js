@@ -8,9 +8,14 @@ export const SHAPES = [
   [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]],
   [[0, 0], [1, 0], [0, 1], [1, 1]],
   [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]],
   [[0, 0], [0, 1], [0, 2], [1, 2]], [[1, 0], [1, 1], [0, 2], [1, 2]],
+  [[0, 0], [1, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [1, 1], [1, 2]],
+  [[0, 0], [1, 0], [2, 0], [0, 1]], [[0, 0], [1, 0], [2, 0], [2, 1]],
+  [[0, 0], [0, 1], [1, 1], [2, 1]], [[2, 0], [0, 1], [1, 1], [2, 1]],
   [[0, 0], [1, 0], [2, 0], [1, 1]],
   [[1, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 0], [0, 1], [1, 1], [0, 2]], [[1, 0], [0, 1], [1, 1], [1, 2]],
   [[0, 0], [1, 0], [1, 1]], [[1, 0], [0, 1], [1, 1]],
   [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]]
 ];
@@ -21,6 +26,20 @@ export function normalizeShape(shape) {
   const minX = Math.min(...shape.map(([x]) => x));
   const minY = Math.min(...shape.map(([, y]) => y));
   return shape.map(([x, y]) => [x - minX, y - minY]);
+}
+
+export function shapeBounds(shape) {
+  return {
+    width: Math.max(...shape.map(([x]) => x)) + 1,
+    height: Math.max(...shape.map(([, y]) => y)) + 1
+  };
+}
+
+export function centeredOrigin(shape, cellX, cellY, boardSize = BOARD_SIZE) {
+  const { width, height } = shapeBounds(shape);
+  const x = Math.min(boardSize - width, Math.max(0, Math.round(cellX - (width - 1) / 2)));
+  const y = Math.min(boardSize - height, Math.max(0, Math.round(cellY - (height - 1) / 2)));
+  return [x, y];
 }
 
 export function canPlace(board, shape, originX, originY) {
@@ -59,7 +78,7 @@ export function placePiece(board, piece, originX, originY) {
   const placed = board.map((row) => [...row]);
   piece.shape.forEach(([dx, dy]) => { placed[originY + dy][originX + dx] = piece.color; });
   const cleared = clearLines(placed);
-  return { ...cleared, cells: piece.shape.length };
+  return { ...cleared, placedBoard: placed, cells: piece.shape.length };
 }
 
 export function scoreMove(cells, lines, comboBefore) {
@@ -70,16 +89,46 @@ export function scoreMove(cells, lines, comboBefore) {
 }
 
 function pickShape(random = Math.random) {
-  return SHAPES[Math.floor(random() * SHAPES.length)];
+  const pool = SHAPES.flatMap((shape) => {
+    const weight = shape.length === 1 ? 7 : shape.length === 2 ? 4 : shape.length === 3 ? 3 : shape.length === 4 ? 2 : 1;
+    return Array.from({ length: weight }, () => shape);
+  });
+  return normalizeShape(pool[Math.floor(random() * pool.length)]);
 }
 
-export function createPieces(colorCount, random = Math.random) {
-  return Array.from({ length: 3 }, (_, index) => ({
-    id: `${Date.now()}-${index}-${Math.floor(random() * 1e6)}`,
-    shape: pickShape(random),
-    color: index % colorCount,
-    used: false
-  }));
+export function createPieces(colorCount, random = Math.random, board = null) {
+  const makeCandidate = () => {
+    const colorOffset = Math.floor(random() * colorCount);
+    return Array.from({ length: 3 }, (_, index) => ({
+      id: `${Date.now()}-${index}-${Math.floor(random() * 1e6)}`,
+      shape: pickShape(random),
+      color: (colorOffset + index) % colorCount,
+      used: false
+    }));
+  };
+  if (!board) return makeCandidate();
+  let pieces = makeCandidate();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (canConsumePieces(board, pieces)) return pieces;
+    if (attempt < 3) pieces = makeCandidate();
+  }
+  if (!pieces.some((piece) => validOrigins(board, piece.shape).length > 0)) {
+    const fittingShapes = SHAPES.map(normalizeShape).filter((shape) => validOrigins(board, shape).length > 0);
+    if (fittingShapes.length) pieces[Math.floor(random() * pieces.length)].shape = fittingShapes[Math.floor(random() * fittingShapes.length)];
+  }
+  return pieces;
+}
+
+export function canConsumePieces(board, pieces) {
+  if (!pieces.length) return true;
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index];
+    for (const [x, y] of validOrigins(board, piece.shape)) {
+      const result = placePiece(board, piece, x, y);
+      if (result && canConsumePieces(result.board, pieces.filter((_, pieceIndex) => pieceIndex !== index))) return true;
+    }
+  }
+  return false;
 }
 
 export function isGameOver(board, pieces) {
@@ -88,10 +137,11 @@ export function isGameOver(board, pieces) {
 }
 
 export function freshGame(colorCount = 5, random = Math.random) {
+  const board = createEmptyBoard();
   return {
     version: 1,
-    board: createEmptyBoard(),
-    pieces: createPieces(colorCount, random),
+    board,
+    pieces: createPieces(colorCount, random, board),
     score: 0,
     best: 0,
     lines: 0,

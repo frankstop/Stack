@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEmptyBoard, canPlace, placePiece, clearLines, scoreMove, isGameOver } from '../src/game.js';
+import { createEmptyBoard, canPlace, placePiece, clearLines, scoreMove, isGameOver, createPieces, validOrigins, centeredOrigin, canConsumePieces } from '../src/game.js';
 
 test('accepts legal placements and rejects overlap and bounds', () => {
   const board = createEmptyBoard();
@@ -47,4 +47,40 @@ test('game over requires every remaining piece to be blocked', () => {
   board[7][7] = null;
   assert.equal(isGameOver(board, [{ shape: [[0, 0]], used: false }]), false);
   assert.equal(isGameOver(board, [{ shape: [[0, 0], [1, 0]], used: false }]), true);
+});
+
+test('new trays include a playable piece while any supported shape can fit', () => {
+  const board = Array.from({ length: 8 }, () => Array(8).fill(0));
+  board[7][7] = null;
+  const pieces = createPieces(5, () => 0.99, board);
+  assert.ok(pieces.some((piece) => validOrigins(board, piece.shape).length > 0));
+});
+
+test('generated shapes are normalized to the top-left of their bounds', () => {
+  const pieces = createPieces(5, () => 0.74);
+  pieces.forEach((piece) => {
+    assert.equal(Math.min(...piece.shape.map(([x]) => x)), 0);
+    assert.equal(Math.min(...piece.shape.map(([, y]) => y)), 0);
+  });
+});
+
+test('placement centers each piece on the chosen cell and clamps at board edges', () => {
+  assert.deepEqual(centeredOrigin([[0, 0], [1, 0], [2, 0]], 4, 4), [3, 4]);
+  assert.deepEqual(centeredOrigin([[0, 0], [0, 1], [0, 2]], 4, 4), [4, 3]);
+  assert.deepEqual(centeredOrigin([[0, 0], [1, 0], [0, 1]], 4, 4), [4, 4]);
+  assert.deepEqual(centeredOrigin([[0, 0], [1, 0], [2, 0]], 0, 0), [0, 0]);
+  assert.deepEqual(centeredOrigin([[0, 0], [1, 0], [2, 0]], 7, 7), [5, 7]);
+});
+
+test('fresh trays can be consumed in at least one legal sequence', () => {
+  const board = createEmptyBoard();
+  board[0][0] = 0;
+  board[2][2] = 1;
+  const pieces = createPieces(5, () => 0.42, board);
+  assert.equal(canConsumePieces(board, pieces), true);
+});
+
+test('piece colors rotate through the entire active palette', () => {
+  const pieces = createPieces(5, () => 0.99);
+  assert.deepEqual(pieces.map((piece) => piece.color), [4, 0, 1]);
 });

@@ -12,6 +12,7 @@ The production game is published with GitHub Pages. Once loaded, it works offlin
 - Seven complete color palettes
 - Offline play and installable PWA packaging
 - Automatic local save and best score
+- Board reset that preserves your best score and preferences
 - Sound and optional haptic feedback
 - Reduced-motion and high-contrast options
 - Portrait-first layout for phones
@@ -31,9 +32,10 @@ Open `http://127.0.0.1:4173`.
 
 ```bash
 npm run check
+npm run playtest
 ```
 
-This runs source checks, game-engine tests, and a production build into `dist/`.
+The checks cover source validation, game-engine behavior, and the production build. The playtest runs 200 seeded games to catch pacing or unwinnable-tray regressions.
 
 ## Architecture
 
