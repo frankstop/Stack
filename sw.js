@@ -1,7 +1,7 @@
-const CACHE = 'stack-v1.1.2';
+const CACHE = 'stack-v1.1.3';
 const ASSETS = [
-  './', './index.html', './play.html', './manifest.webmanifest?v=1.1.2', './src/app.js?v=1.1.2', './src/game.js?v=1.1.2',
-  './src/palettes.js?v=1.1.2', './src/storage.js?v=1.1.2', './src/audio.js?v=1.1.2', './src/styles.css?v=1.1.2',
+  './', './index.html', './play.html', './manifest.webmanifest?v=1.1.3', './src/app.js?v=1.1.3', './src/game.js?v=1.1.3',
+  './src/palettes.js?v=1.1.3', './src/storage.js?v=1.1.3', './src/audio.js?v=1.1.3', './src/styles.css?v=1.1.3',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
