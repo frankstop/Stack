@@ -16,14 +16,14 @@ test('piece movement uses unified pointer events instead of native drag and drop
 
 test('service worker cache version changes with the interaction release', async () => {
   const source = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(source, /stack-v1\.1\.2/);
+  assert.match(source, /stack-v1\.1\.3/);
   assert.match(source, /fetch\(event\.request\)/);
-  assert.match(source, /game\.js\?v=1\.1\.2/);
+  assert.match(source, /game\.js\?v=1\.1\.3/);
 });
 
 test('a cache-bypass play entry exists for previously broken installs', async () => {
   const html = await readFile(new URL('../play.html', import.meta.url), 'utf8');
-  assert.match(html, /src\/app\.js\?v=1\.1\.2/);
+  assert.match(html, /src\/app\.js\?v=1\.1\.3/);
   assert.match(html, /Stack!/);
 });
 

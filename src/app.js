@@ -1,7 +1,7 @@
-import { freshGame, placePiece, scoreMove, createPieces, isGameOver, canPlace, centeredOrigin } from './game.js?v=1.1.2';
-import { PALETTES, applyPalette } from './palettes.js?v=1.1.2';
-import { loadGame, saveGame, loadPrefs, savePrefs } from './storage.js?v=1.1.2';
-import { cue } from './audio.js?v=1.1.2';
+import { freshGame, placePiece, scoreMove, createPieces, isGameOver, canPlace, centeredOrigin } from './game.js?v=1.1.3';
+import { PALETTES, applyPalette } from './palettes.js?v=1.1.3';
+import { loadGame, saveGame, loadPrefs, savePrefs } from './storage.js?v=1.1.3';
+import { cue } from './audio.js?v=1.1.3';
 
 const app = document.querySelector('#app');
 let prefs = loadPrefs();
@@ -13,6 +13,7 @@ if (game.status === 'playing' && isGameOver(game.board, game.pieces)) game.statu
 let selectedPiece = null;
 let preview = null;
 let modal = game.status === 'gameover' ? 'gameover' : prefs.tutorialDone ? null : 'tutorial';
+if (game.status === 'playing' && window.embedAnalytics) window.embedAnalytics.startRun('Stack', () => game.score);
 let modalBeforeReset = null;
 let message = '';
 let messageTimer = null;
@@ -355,7 +356,12 @@ function attemptPlacementAt(x, y, fromDrag = false) {
   preview = null;
   game.best = Math.max(game.best, game.score);
   localStorage.setItem('stack-best', String(game.best));
-  if (isGameOver(game.board, game.pieces)) { game.status = 'gameover'; modal = 'gameover'; cue('gameover', prefs.sound); }
+  if (isGameOver(game.board, game.pieces)) {
+    game.status = 'gameover';
+    modal = 'gameover';
+    cue('gameover', prefs.sound);
+    if (window.embedAnalytics) window.embedAnalytics.endRun('lose', game.score);
+  }
   window.clearTimeout(placedTimer);
   placedCells = result.lines ? new Set() : new Set(piece.shape.map(([dx, dy]) => `${x + dx},${y + dy}`));
   placedTimer = window.setTimeout(() => { placedCells = new Set(); }, prefs.reducedMotion ? 0 : 180);
@@ -414,6 +420,7 @@ function resetGame() {
   game = freshGame(PALETTES[prefs.palette].blocks.length);
   game.best = Number(localStorage.getItem('stack-best') || 0);
   saveGame(game);
+  if (window.embedAnalytics) window.embedAnalytics.startRun('Stack', () => game.score);
   cue('place', prefs.sound);
   messageTimer = window.setTimeout(() => { message = ''; render(); }, 1100);
 }
@@ -438,6 +445,6 @@ document.addEventListener('pointercancel', cancelPointerDrag);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game); });
 window.addEventListener('beforeunload', () => saveGame(game));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.1.2').catch(() => { showMessage('Offline setup will retry next time', 2200); render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=1.1.3').catch(() => { showMessage('Offline setup will retry next time', 2200); render(); });
 document.documentElement.classList.toggle('reduce-motion', prefs.reducedMotion);
 render();
